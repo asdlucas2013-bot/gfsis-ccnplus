@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCN Plus | Painel GFSis</title>
+<style>
+:root{--navy:#12345a;--blue:#087bdc;--bg:#f3f6fa;--text:#172337;--muted:#68778b;--line:#e5ebf2;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,Helvetica,sans-serif;color:var(--text)}
+header{background:linear-gradient(110deg,#102e53,#087bdc);color:#fff;padding:24px 5%;box-shadow:0 3px 14px #102e5326}
+header h1{margin:0;font-size:25px}header p{margin:7px 0 0;opacity:.9}
+main{max-width:1400px;margin:26px auto;padding:0 20px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px;box-shadow:0 5px 18px #18385c08}
+.panel h2{font-size:17px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.metric{background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px}
+.metric span{display:block;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.metric strong{display:block;font-size:27px;margin-top:10px;color:var(--navy)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:190px}
+label{font-size:12px;font-weight:700;color:#526176}
+input{width:100%;border:1px solid #d6dee8;border-radius:8px;padding:11px 12px;font-size:14px;background:#fff;color:var(--text)}
+button{border:0;border-radius:8px;background:var(--blue);color:white;padding:12px 18px;font-weight:700;cursor:pointer}
+button.secondary{background:#edf3f9;color:#173c63}button:hover{filter:brightness(.96)}
+.help{font-size:12px;color:var(--muted);line-height:1.5;margin:12px 0 0}
+.status{font-size:13px;margin-top:12px;padding:10px 12px;border-radius:8px;background:#f1f5f9;color:#40536b}
+.status.error{background:#fff0f0;color:#a32626}.status.ok{background:#eaf8ef;color:#176b37}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:900px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}th{color:#5a6b80;background:#f8fafc;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.empty{text-align:center;color:var(--muted);padding:30px}
+footer{text-align:center;color:#7c8999;font-size:12px;padding:22px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){header{padding:20px}main{padding:0 12px}.grid{grid-template-columns:1fr 1fr}.metric{padding:14px}.metric strong{font-size:22px}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>CCN Plus</h1>
+  <p>Painel de Integração GFSis</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>Conexão com o Supabase</h2>
+    <div class="row">
+      <div class="field">
+        <label for="projectUrl">URL do projeto Supabase</label>
+        <input id="projectUrl" type="url" placeholder="https://seu-projeto.supabase.co">
+      </div>
+      <div class="field">
+        <label for="publishableKey">Publishable key (chave pública)</label>
+        <input id="publishableKey" type="password" placeholder="sb_publishable_..." autocomplete="off">
+      </div>
+      <button id="connectBtn">Conectar e carregar</button>
+    </div>
+    <p class="help">Use a URL e a chave <b>Publishable</b> do mesmo projeto. Nunca coloque aqui a Secret key ou a senha do GFSis.</p>
+    <div id="status" class="status">Informe os dados do projeto para carregar os certificados.</div>
+  </section>
+
+  <section class="grid">
+    <div class="metric"><span>Total de certificados</span><strong id="total">—</strong></div>
+    <div class="metric"><span>Vencidos</span><strong id="expired">—</strong></div>
+    <div class="metric"><span>A vencer em 30 dias</span><strong id="soon">—</strong></div>
+    <div class="metric"><span>Renovados</span><strong id="renewed">—</strong></div>
+  </section>
+
+  <section class="panel" style="margin-top:18px">
+    <h2>Consultar certificados</h2>
+    <div class="row">
+      <div class="field"><label for="fromDate">Vencimento a partir de</label><input id="fromDate" type="date"></div>
+      <div class="field"><label for="toDate">Vencimento até</label><input id="toDate" type="date"></div>
+      <div class="field"><label for="search">Pesquisar cliente, CPF/CNPJ ou certificado</label><input id="search" type="search" placeholder="Digite para pesquisar..."></div>
+      <button id="filterBtn" class="secondary">Filtrar</button>
+      <button id="clearBtn" class="secondary">Limpar</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h2 style="margin:0">Certificados importados</h2>
+      <button id="reloadBtn" class="secondary">Atualizar lista</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Identificador</th><th>Cliente</th><th>Documento</th><th>Certificado</th><th>Vencimento</th><th>Telefone</th><th>Renovou</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="7" class="empty">Conecte ao Supabase para visualizar os registros.</td></tr></tbody>
+      </table>
+    </div>
+    <p class="help" id="tableInfo">A listagem será carregada após a conexão.</p>
+  </section>
+</main>
+<footer>CCN Plus · Painel de Integração GFSis</footer>
+<script>
+let supabaseUrl = "";
+let apiKey = "";
+let allRows = [];
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n || 0).toLocaleString("pt-BR");
+function setStatus(message, type="") { $("status").textContent=message; $("status").className="status "+type; }
+function dateBR(value) {
+  if (!value) return "—";
+  const d = new Date(value+"T00:00:00");
+  return isNaN(d) ? value : d.toLocaleDateString("pt-BR");
+}
+function safe(value) {
+  return String(value ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+async function loadRows() {
+  if (!supabaseUrl || !apiKey) { setStatus("Informe a URL e a Publishable key do Supabase.", "error"); return; }
+  setStatus("Conectando e consultando os registros...");
+  $("tbody").innerHTML='<tr><td colspan="7" class="empty">Carregando...</td></tr>';
+  try {
+    const endpoint = supabaseUrl.replace(/\/+$/,"") + "/rest/v1/gfsis_certificados?select=id,gfsis_id,identificador,cliente,documento_cliente,certificado,vencimento,telefone_cliente,renovou&order=vencimento.asc&limit=10000";
+    const response = await fetch(endpoint, {headers:{"apikey":apiKey,"Authorization":"Bearer "+apiKey,"Accept":"application/json","Prefer":"count=exact"}});
+    const body = await response.text();
+    if (!response.ok) {
+      let detail=body; try { const parsed=JSON.parse(body); detail=parsed.message || parsed.hint || parsed.details || body; } catch(e){}
+      if (response.status===401 || response.status===403) throw new Error("Acesso negado à tabela. Precisamos liberar a leitura com uma política RLS no Supabase. Detalhe: "+detail);
+      throw new Error("Erro "+response.status+": "+detail);
+    }
+    allRows=JSON.parse(body);
+    render(allRows);
+    const range=response.headers.get("content-range");
+    const count=range && range.includes("/") ? range.split("/").pop() : allRows.length;
+    $("tableInfo").textContent="Exibindo "+fmt(allRows.length)+" registros carregados"+(count!=="*" ? " de "+fmt(count)+" registros encontrados." : ".");
+    setStatus("Conexão realizada. Registros carregados com sucesso.","ok");
+  } catch(err) {
+    $("tbody").innerHTML='<tr><td colspan="7" class="empty">Não foi possível carregar os registros.</td></tr>';
+    setStatus(err.message || "Falha na conexão.","error");
+  }
+}
+function render(rows) {
+  const today=new Date(); today.setHours(0,0,0,0);
+  const in30=new Date(today); in30.setDate(in30.getDate()+30);
+  const expired=rows.filter(r=>r.vencimento && new Date(r.vencimento+"T00:00:00")<today).length;
+  const soon=rows.filter(r=>r.vencimento && new Date(r.vencimento+"T00:00:00")>=today && new Date(r.vencimento+"T00:00:00")<=in30).length;
+  const renewed=rows.filter(r=>r.renovou!==null && r.renovou!==undefined && r.renovou!=="" && r.renovou!==false && r.renovou!=="Não").length;
+  $("total").textContent=fmt(rows.length); $("expired").textContent=fmt(expired); $("soon").textContent=fmt(soon); $("renewed").textContent=fmt(renewed);
+  $("tbody").innerHTML=rows.length ? rows.slice(0,1000).map(r=>`<tr>
+    <td>${safe(r.identificador ?? r.gfsis_id)}</td><td>${safe(r.cliente)}</td><td>${safe(r.documento_cliente)}</td>
+    <td>${safe(r.certificado)}</td><td>${safe(dateBR(r.vencimento))}</td><td>${safe(r.telefone_cliente)}</td><td>${safe(r.renovou)}</td>
+  </tr>`).join("") : '<tr><td colspan="7" class="empty">Nenhum registro encontrado para os filtros informados.</td></tr>';
+  if(rows.length>1000) $("tableInfo").textContent="A tabela mostra os primeiros 1.000 resultados do filtro. Refine a pesquisa para localizar outros registros.";
+}
+function applyFilters() {
+  const from=$("fromDate").value, to=$("toDate").value, term=$("search").value.trim().toLowerCase();
+  const filtered=allRows.filter(r=>{
+    if(from && (!r.vencimento || r.vencimento<from)) return false;
+    if(to && (!r.vencimento || r.vencimento>to)) return false;
+    if(term && ![r.cliente,r.documento_cliente,r.identificador,r.certificado,r.telefone_cliente].some(v=>String(v??"").toLowerCase().includes(term))) return false;
+    return true;
+  });
+  render(filtered);
+  $("tableInfo").textContent="Exibindo "+fmt(filtered.length)+" de "+fmt(allRows.length)+" registros carregados.";
+}
+$("connectBtn").addEventListener("click",()=>{
+  supabaseUrl=$("projectUrl").value.trim(); apiKey=$("publishableKey").value.trim();
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(supabaseUrl)){setStatus("Confira a URL do projeto. Ela deve ter o formato https://seu-projeto.supabase.co","error");return;}
+  if(!apiKey){setStatus("Informe a Publishable key do projeto.","error");return;}
+  loadRows();
+});
+$("reloadBtn").addEventListener("click",loadRows);
+$("filterBtn").addEventListener("click",applyFilters);
+$("clearBtn").addEventListener("click",()=>{$("fromDate").value="";$("toDate").value="";$("search").value="";render(allRows);$("tableInfo").textContent="Exibindo "+fmt(allRows.length)+" registros carregados.";});
+$("search").addEventListener("keydown",e=>{if(e.key==="Enter")applyFilters();});
+</script>
+</body>
+</html>
